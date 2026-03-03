@@ -1,35 +1,79 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
+import SiteHeader   from './components/SiteHeader.jsx'
+import ControlsBar  from './components/ControlsBar.jsx'
+import SelectionBar from './components/SelectionBar.jsx'
+import ChampionList from './components/ChampionList.jsx'
+import StatsTable   from './components/StatsTable.jsx'
+import SearchModal  from './components/SearchModal.jsx'
+import StatusBar    from './components/StatusBar.jsx'
+import ToastRegion  from './components/ToastRegion.jsx'
+import { useDataWorker } from './hooks/useDataWorker.js'
+import { useStore } from './store/useStore.js'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [searchOpen, setSearchOpen] = useState(false)
+  const { computeStats } = useDataWorker()
+
+  const selectedIds   = useStore((s) => s.selectedIds)
+  const allChampions  = useStore((s) => s.allChampions)
+  const currentLevel  = useStore((s) => s.currentLevel)
+  const setComputed   = useStore((s) => s.setComputedStats)
+
+  const debounceRef = useRef(null)
+
+  const handleComputeStats = useCallback((championsToCompute) => {
+    clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      if (championsToCompute.length === 0) { setComputed([]); return }
+      computeStats(championsToCompute, currentLevel)
+    }, 80)
+  }, [computeStats, currentLevel, setComputed])
+
+  useEffect(() => {
+    if (selectedIds.size > 0) {
+      const selected = allChampions.filter((c) => selectedIds.has(c.id))
+      handleComputeStats(selected)
+    }
+  }, [currentLevel])
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); setSearchOpen(true) }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
     <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+      <div className="scan-lines" aria-hidden="true" />
+      <div id="live-region"  aria-live="polite"   aria-atomic="true" className="sr-only" role="status" />
+      <div id="alert-region" aria-live="assertive" aria-atomic="true" className="sr-only" role="alert" />
+
+      <div style={{ display: 'grid', gridTemplateRows: 'auto auto auto 1fr auto', height: '100dvh', overflow: 'hidden' }}>
+        <SiteHeader onOpenSearch={() => setSearchOpen(true)} />
+        <ControlsBar />
+        <SelectionBar onComputeStats={handleComputeStats} />
+
+        <main
+          role="main"
+          style={{ display: 'grid', gridTemplateColumns: '260px 1fr', overflow: 'hidden', minHeight: 0 }}
+        >
+          <ChampionList onComputeStats={handleComputeStats} />
+          <section
+            id="stats-area"
+            aria-label="Tabla comparativa de estadísticas"
+            style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+          >
+            <StatsTable />
+          </section>
+        </main>
+
+        <StatusBar />
       </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
+
+      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      <ToastRegion />
     </>
   )
 }
-
-export default App
