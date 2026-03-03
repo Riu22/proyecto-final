@@ -13,20 +13,19 @@ function highlight(text, query) {
   )
 }
 
-export default function SearchModal({ isOpen, onClose }) {
-  const inputRef   = useRef(null)
-  const listRef    = useRef(null)
-  const announce   = useAnnounce()
-  const toast      = useToast()
+export default function SearchModal({ isOpen, onClose, onComputeStats }) {
+  const inputRef  = useRef(null)
+  const listRef   = useRef(null)
+  const announce  = useAnnounce()
+  const toast     = useToast()
 
   const [query,    setQuery]    = useState('')
   const [focusIdx, setFocusIdx] = useState(-1)
 
-  const allChampions  = useStore((s) => s.allChampions)
-  const selectedIds   = useStore((s) => s.selectedIds)
-  const toggleChampion= useStore((s) => s.toggleChampion)
+  const allChampions   = useStore((s) => s.allChampions)
+  const selectedIds    = useStore((s) => s.selectedIds)
+  const toggleChampion = useStore((s) => s.toggleChampion)
 
-  // Filtered results
   const results = React.useMemo(() => {
     if (!query.trim()) return allChampions.slice(0, 20)
     const q = query.toLowerCase()
@@ -38,7 +37,6 @@ export default function SearchModal({ isOpen, onClose }) {
       .slice(0, 15)
   }, [allChampions, query])
 
-  // Reset on open
   useEffect(() => {
     if (isOpen) {
       setQuery('')
@@ -61,6 +59,20 @@ export default function SearchModal({ isOpen, onClose }) {
     return () => document.removeEventListener('focusin', handleFocusTrap)
   }, [isOpen])
 
+  const handleSelect = useCallback((champ) => {
+    const wasSelected = selectedIds.has(champ.id)
+    const ok = toggleChampion(champ.id, () => {
+      toast(`Máximo ${MAX_SELECTED} campeones para comparar`, 'warn')
+    })
+    if (ok) {
+      const sel = useStore.getState().selectedIds
+      const selectedChamps = useStore.getState().allChampions.filter((c) => sel.has(c.id))
+      onComputeStats(selectedChamps)
+      announce(wasSelected ? `${champ.name} eliminado.` : `${champ.name} añadido. ${sel.size} seleccionados.`)
+    }
+    onClose()
+  }, [selectedIds, toggleChampion, toast, announce, onClose, onComputeStats])
+
   function handleKeyDown(e) {
     if (e.key === 'Escape') { onClose(); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); setFocusIdx((i) => Math.min(i + 1, results.length - 1)) }
@@ -82,18 +94,6 @@ export default function SearchModal({ isOpen, onClose }) {
       inputRef.current?.removeAttribute('aria-activedescendant')
     }
   }, [focusIdx, results])
-
-  const handleSelect = useCallback((champ) => {
-    const wasSelected = selectedIds.has(champ.id)
-    const ok = toggleChampion(champ.id, () => {
-      toast(`Máximo ${MAX_SELECTED} campeones para comparar`, 'warn')
-    })
-    if (ok) {
-      const sel = useStore.getState().selectedIds
-      announce(wasSelected ? `${champ.name} eliminado.` : `${champ.name} añadido. ${sel.size} seleccionados.`)
-    }
-    onClose()
-  }, [selectedIds, toggleChampion, toast, announce, onClose])
 
   if (!isOpen) return null
 
@@ -191,7 +191,8 @@ export default function SearchModal({ isOpen, onClose }) {
               >
                 <div style={{
                   width: 32, height: 32, flexShrink: 0,
-                  border: `1px solid ${isSelected ? 'var(--accent-gold)' : 'var(--border-dim)'}`,
+                  borderWidth: 1, borderStyle: 'solid',
+                  borderColor: isSelected ? 'var(--accent-gold)' : 'var(--border-dim)',
                   background: 'var(--bg-surface)',
                   borderRadius: 2, display: 'grid', placeItems: 'center',
                   fontFamily: 'var(--font-mono)', fontSize: '0.7rem',
@@ -211,7 +212,7 @@ export default function SearchModal({ isOpen, onClose }) {
             )
           })}
         </ul>
-        
+
         <div
           aria-hidden="true"
           style={{

@@ -89,7 +89,7 @@ export default function App() {
         <StatusBar />
       </div>
 
-      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} onComputeStats={handleComputeStats} />
       <ToastRegion />
     </>
   )
