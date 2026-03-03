@@ -10,14 +10,17 @@ import ToastRegion  from './components/ToastRegion.jsx'
 import { useDataWorker } from './hooks/useDataWorker.js'
 import { useStore } from './store/useStore.js'
 
+const MOBILE_BREAKPOINT = 768
+
 export default function App() {
   const [searchOpen, setSearchOpen] = useState(false)
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= MOBILE_BREAKPOINT)
   const { computeStats } = useDataWorker()
 
-  const selectedIds   = useStore((s) => s.selectedIds)
-  const allChampions  = useStore((s) => s.allChampions)
-  const currentLevel  = useStore((s) => s.currentLevel)
-  const setComputed   = useStore((s) => s.setComputedStats)
+  const selectedIds  = useStore((s) => s.selectedIds)
+  const allChampions = useStore((s) => s.allChampions)
+  const currentLevel = useStore((s) => s.currentLevel)
+  const setComputed  = useStore((s) => s.setComputedStats)
 
   const debounceRef = useRef(null)
 
@@ -37,11 +40,19 @@ export default function App() {
   }, [currentLevel])
 
   useEffect(() => {
-    function onKeyDown(e) {
+    const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); setSearchOpen(true) }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setIsMobile(entry.contentRect.width <= MOBILE_BREAKPOINT)
+    })
+    observer.observe(document.documentElement)
+    return () => observer.disconnect()
   }, [])
 
   return (
@@ -57,9 +68,15 @@ export default function App() {
 
         <main
           role="main"
-          style={{ display: 'grid', gridTemplateColumns: '260px 1fr', overflow: 'hidden', minHeight: 0 }}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: isMobile ? '1fr' : '260px 1fr',
+            gridTemplateRows: isMobile ? '200px 1fr' : '1fr',
+            overflow: 'hidden',
+            minHeight: 0,
+          }}
         >
-          <ChampionList onComputeStats={handleComputeStats} />
+          <ChampionList onComputeStats={handleComputeStats} isMobile={isMobile} />
           <section
             id="stats-area"
             aria-label="Tabla comparativa de estadísticas"
